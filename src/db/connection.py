@@ -1,18 +1,4 @@
-import os 
 import oracledb
-import dotenv
-dotenv.load_dotenv()
-
-def get_connection():
-    return oracledb.connect(
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        dsn=os.getenv(
-            "DB_DSN",
-            "localhost:1521/ORCL"
-        )
-    )
-    import oracledb
 from flask import current_app
 
 
@@ -32,8 +18,7 @@ def init_pool(app):
 
 
 def get_connection():
-    pool = current_app.extensions["oracle_pool"]
-    return pool.acquire()
+    return current_app.extensions["oracle_pool"].acquire()
 
 
 def close_pool(app):
