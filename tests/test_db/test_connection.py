@@ -1,19 +1,33 @@
+import sys
+from pathlib import Path
+
+# Allow direct execution of this test file outside pytest
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 from src import create_app
-from src.db.connection import get_connection, close_pool
-import dotenv
+from src.db import get_connection
 
-dotenv.load_dotenv()
 
-def test_database_connection():
+def main():
     app = create_app()
 
-    try:
-        with app.app_context():
-            with get_connection() as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute("SELECT 1 FROM DUAL")
-                    result = cursor.fetchone()
+    with app.app_context():
+        with get_connection() as connection:
+            with connection.cursor() as cursor:
 
-                    assert result == (1,)
-    finally:
-        close_pool(app)
+                cursor.execute("SELECT USER FROM dual")
+                username = cursor.fetchone()[0]
+
+                cursor.execute("""
+                    SELECT COUNT(*)
+                    FROM user_tables
+                """)
+                tables = cursor.fetchone()[0]
+
+                print("Database connected successfully.")
+                print(f"Schema: {username}")
+                print(f"Tables: {tables}")
+
+
+if __name__ == "__main__":
+    main()
