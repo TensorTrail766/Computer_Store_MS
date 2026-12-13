@@ -1,21 +1,23 @@
+
+from pathlib import Path
+
 from flask import Flask
-from src.config import DevelopmentConfig
-from src.db.connection import init_pool
+
+from .config import Config
+from .db import init_db
 
 
-def create_app(config_class=DevelopmentConfig):
+def create_app():
+    root = Path(__file__).resolve().parent.parent
+
     app = Flask(
         __name__,
         template_folder="templates",
-        static_folder="../static"
+        static_folder=str(root / "static")
     )
 
-    app.config.from_object(config_class)
+    app.config.from_object(Config)
 
-    init_pool(app)
-
-    @app.get("/")
-    def index():
-        return "FCSMS is running successfully."
+    init_db(app)
 
     return app
