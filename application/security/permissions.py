@@ -37,6 +37,8 @@ class Action(str, Enum):
     OFFSET_SALARY = "offset_salary"
     LINK_EMPLOYEE_PARTY = "link_employee_party"
     VIEW_AUDIT = "view_audit"
+    RESET_USER_PASSWORD = "reset_user_password"
+    UNLOCK_USER_ACCOUNT = "unlock_user_account"
 
 
 ALL_STAFF = frozenset({
@@ -77,6 +79,8 @@ PERMISSIONS = {
     Action.OFFSET_SALARY: MANAGEMENT,
     Action.LINK_EMPLOYEE_PARTY: ADMIN_ONLY,
     Action.VIEW_AUDIT: ADMIN_ONLY,
+    Action.RESET_USER_PASSWORD: ADMIN_ONLY,
+    Action.UNLOCK_USER_ACCOUNT: ADMIN_ONLY,
 }
 
 

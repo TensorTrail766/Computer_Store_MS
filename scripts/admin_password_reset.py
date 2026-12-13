@@ -1,13 +1,24 @@
+
 from getpass import getpass
 
 from application import create_app
-from application.repositories.connection import transaction
-from application.security.password import hash_password
+from application.repositories import transaction
+from application.exceptions import ValidationError
+
+from application.security.password import (
+    hash_password,
+    MIN_PASSWORD_LENGTH,
+    MAX_PASSWORD_LENGTH
+)
 
 
 def reset_admin_password():
 
     username = input("Admin username: ").strip()
+
+    if not username or len(username) > 80:
+        print("Invalid administrator username.")
+        return
 
     password = getpass("New password: ")
     confirmation = getpass("Confirm password: ")
@@ -16,9 +27,15 @@ def reset_admin_password():
         print("Passwords do not match.")
         return
 
-    if len(password) <=7 :
-        print("Password must contain at least 7 characters.")
+    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+        print(
+            f"Password must contain "
+            f"{MIN_PASSWORD_LENGTH} to "
+            f"{MAX_PASSWORD_LENGTH} characters."
+        )
         return
+
+    password_hash = hash_password(password)
 
     app = create_app()
 
@@ -34,12 +51,12 @@ def reset_admin_password():
                     AND role = 'ADMIN'
                     AND is_active = 1
                     """,
-                    password_hash=hash_password(password),
+                    password_hash=password_hash,
                     username=username
                 )
 
                 if cursor.rowcount != 1:
-                    raise ValueError(
+                    raise ValidationError(
                         "Active administrator not found."
                     )
 
@@ -47,4 +64,7 @@ def reset_admin_password():
 
 
 if __name__ == "__main__":
-    reset_admin_password()
+    try:
+        reset_admin_password()
+    except ValidationError as error:
+        raise SystemExit(str(error)) from None

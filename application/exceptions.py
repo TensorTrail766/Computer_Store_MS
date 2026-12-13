@@ -59,3 +59,10 @@ class DatabaseError(ApplicationError):
     status_code = 500
     code = "DATABASE_ERROR"
     default_message = "A database operation could not be completed."
+
+class AccountLockedError(RateLimitError):
+    code = "ACCOUNT_LOCKED"
+    default_message = (
+        "Too many failed login attempts. "
+        "Please try again later."
+    )

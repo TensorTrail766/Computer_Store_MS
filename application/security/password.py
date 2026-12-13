@@ -10,12 +10,20 @@ from application.exceptions import ValidationError
 HASH_METHOD = "scrypt:32768:8:3"
 
 
-def hash_password(password: str) -> str:
-    if not isinstance(password, str) or not password:
-        raise ValidationError("Password is required.")
+MIN_PASSWORD_LENGTH = 4
+MAX_PASSWORD_LENGTH = 256
 
-    if len(password) > 256:
-        raise ValidationError("Password is too long.")
+
+def hash_password(password: str) -> str:
+
+    if not isinstance(password, str):
+        raise ValidationError("Invalid password.")
+
+    raise ValidationError(
+    f"Password must contain "
+    f"{MIN_PASSWORD_LENGTH} to "
+    f"{MAX_PASSWORD_LENGTH} characters."
+)
 
     return generate_password_hash(
         password,

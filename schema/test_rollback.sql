@@ -45,7 +45,7 @@ begin
  expect_state(3,990);
  fcsms_posting.reverse_document(emp,'SALES',sell_id,'Test reversal');
  expect_state(5,950);
- fcsms_posting.generate_salary(emp,date '2025-01-01',date '2025-01-31',tag);
+fcsms_posting.generate_salary(emp,emp,date '2025-01-01',date '2025-01-31',tag);
  select salary_id into sal from staff_salaries where idempotency_key=tag;
  fcsms_posting.post_salary(emp,sal);
  fcsms_posting.pay_salary(emp,sal,cash_id,60,tag);
