@@ -4,8 +4,8 @@ from pathlib import Path
 # Allow direct execution of this test file outside pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from src import create_app
-from src.db import get_connection
+from application import create_app
+from application.repositories.connection import get_connection
 
 
 def main():

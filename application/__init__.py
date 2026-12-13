@@ -1,10 +1,9 @@
-
 from pathlib import Path
 
 from flask import Flask
 
-from .config import Config
-from .db import init_db
+from config import Config
+from .repositories.connection import init_db
 
 
 def create_app():
@@ -12,8 +11,8 @@ def create_app():
 
     app = Flask(
         __name__,
-        template_folder="templates",
-        static_folder=str(root / "static")
+        template_folder=str(root / "presentation" / "templates"),
+        static_folder=str(root / "presentation" / "static")
     )
 
     app.config.from_object(Config)
