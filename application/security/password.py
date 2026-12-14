@@ -19,11 +19,12 @@ def hash_password(password: str) -> str:
     if not isinstance(password, str):
         raise ValidationError("Invalid password.")
 
-    raise ValidationError(
-    f"Password must contain "
-    f"{MIN_PASSWORD_LENGTH} to "
-    f"{MAX_PASSWORD_LENGTH} characters."
-)
+    if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
+        raise ValidationError(
+            f"Password must contain "
+            f"{MIN_PASSWORD_LENGTH} to "
+            f"{MAX_PASSWORD_LENGTH} characters."
+        )
 
     return generate_password_hash(
         password,
