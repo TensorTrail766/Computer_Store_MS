@@ -1,0 +1,49 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>{{ title }} | FCSMS</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/error.css') }}">
+</head>
+
+<body>
+
+    <main class="error-container">
+
+        <section class="error-card">
+
+            <p class="system-name">
+                FCSMS
+            </p>
+
+            <h1 class="status-code">
+                {{ status_code }}
+            </h1>
+
+            <h2>{{ title }}</h2>
+
+            <p class="error-message">
+                {{ message }}
+            </p>
+
+            <p class="error-reference">
+                Error code: {{ error_code }}
+            </p>
+
+            <a href="/" class="home-button">
+                Return to Home
+            </a>
+
+        </section>
+
+    </main>
+
+</body>
+</html>
