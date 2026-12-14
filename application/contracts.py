@@ -1,5 +1,9 @@
 
 from dataclasses import dataclass, field
+from application.exceptions import (
+    DatabaseError,
+    ConflictError
+)
 
 
 @dataclass(frozen=True)
@@ -17,7 +21,7 @@ class StaffCredentials:
     username: str
     password_hash: str | None = field(repr=False)
     role: str
-    is_active: int
+    is_active: bool
 
 
 @dataclass(frozen=True)
@@ -26,4 +30,5 @@ class StaffIdentity:
     full_name: str
     username: str | None
     role: str
-    is_active: int
+    is_active: bool
+    login_enabled: bool
