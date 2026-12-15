@@ -28,7 +28,6 @@ class Action(str, Enum):
     ENTER_RECONCILIATION = "enter_reconciliation"
     APPROVE_ADJUSTMENT = "approve_adjustment"
     REVERSE_TRANSACTION = "reverse_transaction"
-    HARD_DELETE = "hard_delete"
     RESTORE_RECORD = "restore_record"
     MANAGE_BACKUPS = "manage_backups"
     MANAGE_SALARIES = "manage_salaries"
@@ -70,7 +69,6 @@ PERMISSIONS = {
     Action.ENTER_RECONCILIATION: MANAGEMENT,
     Action.APPROVE_ADJUSTMENT: ADMIN_ONLY,
     Action.REVERSE_TRANSACTION: ADMIN_ONLY,
-    Action.HARD_DELETE: ADMIN_ONLY,
     Action.RESTORE_RECORD: ADMIN_ONLY,
     Action.MANAGE_BACKUPS: ADMIN_ONLY,
     Action.MANAGE_SALARIES: ADMIN_ONLY,
