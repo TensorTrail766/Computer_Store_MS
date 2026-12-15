@@ -1,3 +1,4 @@
+-- FCSMS V1.0 candidate | Oracle 19c | clean development schema only
 whenever sqlerror exit failure rollback
 set define off
 set serveroutput on
@@ -133,7 +134,7 @@ begin
  add_key('PAYMENTS','RECEIPT_NO','U','','',q'~alter table PAYMENTS add constraint fc_PAYMENTS_107 unique (receipt_no)~');
  add_key('PAYMENTS','ACCOUNT_ID','R','FINANCIAL_ACCOUNT','ACCOUNT_ID',q'~alter table PAYMENTS add constraint fc_PAYMENTS_108 foreign key (account_id) references FINANCIAL_ACCOUNT (account_id)~');
  add_key('PAYMENTS','COUNTERPARTY_ACCOUNT_ID','R','FINANCIAL_ACCOUNT','ACCOUNT_ID',q'~alter table PAYMENTS add constraint fc_PAYMENTS_109 foreign key (counterparty_account_id) references FINANCIAL_ACCOUNT (account_id)~');
- run_ddl('C','FC_PAYMENTS_110',q'~alter table PAYMENTS add constraint fc_PAYMENTS_110 check (event_kind in ('IMMEDIATE','ACCOUNT_SETTLEMENT','CASH_LOAN','ADVANCE','REFUND','RETURN_OFFSET','TRANSFER','CASH_ADJUSTMENT','REVERSAL','EXCHANGE_SETTLEMENT','SALARY_OFFSET'))~');
+ run_ddl('C','FC_PAYMENTS_110',q'~alter table PAYMENTS add constraint fc_PAYMENTS_110 check (event_kind in ('IMMEDIATE','ACCOUNT_SETTLEMENT','CASH_LOAN','ADVANCE','REFUND','RETURN_OFFSET','TRANSFER','CASH_ADJUSTMENT','REVERSAL','EXCHANGE_SETTLEMENT'))~');
  run_ddl('C','FC_PAYMENTS_111',q'~alter table PAYMENTS add constraint fc_PAYMENTS_111 check (direction in ('IN','OUT'))~');
  run_ddl('C','FC_PAYMENTS_112',q'~alter table PAYMENTS add constraint fc_PAYMENTS_112 check (amount>0)~');
  run_ddl('C','FC_PAYMENTS_113',q'~alter table PAYMENTS add constraint fc_PAYMENTS_113 check (exchange_rate>0)~');
@@ -178,7 +179,7 @@ begin
  run_ddl('C','FC_INVENTORY_MOVEMENTS_152',q'~alter table INVENTORY_MOVEMENTS add constraint fc_INVENTORY_MOVEMENTS_152 check (movement_role not in ('OPENING_STOCK','MANUAL_ADJUSTMENT') or trim(adjustment_reference) is not null)~');
  run_ddl('C','FC_FINANCIAL_ACCOUNT_153',q'~alter table FINANCIAL_ACCOUNT add constraint fc_FINANCIAL_ACCOUNT_153 check ((account_type='CASH' and account_purpose in ('CASH_DRAWER','BANK','SARAFI')) or (account_type='LOAN_ON_PEOPLE' and account_purpose='GENERAL_DEBT') or (account_type='PEOPLE_LOAN_ON_SHOP' and account_purpose in ('GENERAL_DEBT','REFUND','STORE_CREDIT','DEPOSIT')))~');
  run_ddl('C','FC_PAYMENTS_154',q'~alter table PAYMENTS add constraint fc_PAYMENTS_154 check (account_id<>counterparty_account_id and source_payment_id<>payment_id)~');
- run_ddl('C','FC_PAYMENTS_155',q'~alter table PAYMENTS add constraint fc_PAYMENTS_155 check ((event_kind='SALARY_OFFSET' and salary_id is not null and direction='OUT' and source_payment_id is null) or (event_kind='REVERSAL' and source_payment_id is not null and (salary_id is null or direction='IN')) or (event_kind not in ('REVERSAL','SALARY_OFFSET') and salary_id is null))~');
+ run_ddl('C','FC_PAYMENTS_155',q'~alter table PAYMENTS add constraint fc_PAYMENTS_155 check (salary_id is null and (event_kind<>'REVERSAL' or source_payment_id is not null))~');
  run_ddl('C','FC_PAYMENTS_156',q'~alter table PAYMENTS add constraint fc_PAYMENTS_156 check (salary_id is null or (counterparty_account_id is null and counterparty_amount is null and counterparty_exchange_rate is null and exchange_rate=1 and sale_id is null and purchase_id is null and return_item_id is null and counted_cash_amount is null))~');
  run_ddl('C','FC_PAYMENTS_157',q'~alter table PAYMENTS add constraint fc_PAYMENTS_157 check (event_kind<>'TRANSFER' or (event_group is not null and counterparty_account_id is null))~');
  run_ddl('C','FC_PAYMENTS_158',q'~alter table PAYMENTS add constraint fc_PAYMENTS_158 check (event_kind<>'CASH_ADJUSTMENT' or counted_cash_amount is not null)~');
