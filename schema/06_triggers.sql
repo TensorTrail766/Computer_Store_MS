@@ -1,3 +1,5 @@
+-- FCSMS V1.0 candidate | Oracle 19c | clean development schema only
+-- 06_triggers.sql
 whenever sqlerror exit failure rollback
 set define off
 set serveroutput on
@@ -209,9 +211,6 @@ begin
  end if;
 end;
 /
-
-
---audit log for 18 master tables CRUD operations
 create or replace trigger trg_fc_AUDIT_LOG
 before update or delete on AUDIT_LOG for each row
 
@@ -262,296 +261,89 @@ end;
 /
 create or replace trigger trg_fc_staff_party
 before insert or update of party_id on staff for each row
-declare k number;
 begin
- if :new.party_id is not null then select party_id into k from parties where party_id=:new.party_id and party_type='CUSTOMER';end if;
- if updating and nvl(:old.party_id,-1)<>nvl(:new.party_id,-1) then
- select count(*) into k from staff_salaries s join payments p on p.salary_id=s.salary_id where s.staff_id=:old.staff_id and p.event_kind='SALARY_OFFSET';
- if k>0 then raise_application_error(-20209,'Employee link used by offset');end if;end if;
+ if :new.party_id is not null then raise_application_error(-20233,'Employee customer linkage is outside V1.0'); end if;
 end;
 /
-create or replace trigger trg_fc_party_type
-before update of party_type on parties for each row
-declare k number;
+-- Remove obsolete employee-link trigger from a copied legacy schema (no row deletion).
+declare n number;
 begin
- if :old.party_type<>:new.party_type then select count(*) into k from staff where party_id=:old.party_id; if k>0 then raise_application_error(-20210,'Linked employee');end if;end if;
+ select count(*) into n from user_triggers where trigger_name='TRG_FC_PARTY_TYPE';
+ if n>0 then execute immediate 'drop trigger trg_fc_party_type'; end if;
 end;
 /
-SET SERVEROUTPUT ON
-SET DEFINE OFF
 
-WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
 
-DECLARE
-
-    v_tables SYS.ODCIVARCHAR2LIST :=
-        SYS.ODCIVARCHAR2LIST(
-            'STAFF',
-            'PARTIES',
-            'BRANDS',
-            'CATEGORIES',
-            'PRODUCTS',
-            'FINANCIAL_ACCOUNT',
-            'PURCHASES',
-            'PURCHASE_ITEMS',
-            'SALES',
-            'SALE_ITEMS',
-            'RETURNS',
-            'RETURN_ITEMS',
-            'PRODUCT_BATCH',
-            'DEFECTIVE_STOCK',
-            'INVENTORY_MOVEMENTS',
-            'PAYMENTS',
-            'EXPENSES',
-            'STAFF_SALARIES'
-        );
-
-    v_table        VARCHAR2(128);
-    v_trigger      VARCHAR2(128);
-    v_pk           VARCHAR2(128);
-    v_events       VARCHAR2(100);
-    v_old_fields   VARCHAR2(32767);
-    v_new_fields   VARCHAR2(32767);
-    v_old_status   VARCHAR2(500);
-    v_new_status   VARCHAR2(500);
-    v_sql          CLOB;
-    v_errors       NUMBER;
-    v_lifecycle    BOOLEAN;
-    v_append_only  BOOLEAN;
-
-BEGIN
-
-    FOR i IN 1 .. v_tables.COUNT LOOP
-
-        v_table := v_tables(i);
-
-        v_trigger := 'TRG_FC_' || v_table || '_AUDIT';
-
-        v_old_fields := NULL;
-        v_new_fields := NULL;
-
-        v_old_status := 'NULL';
-        v_new_status := 'NULL';
-
-        -- Identify primary key
-        SELECT cc.column_name
-        INTO v_pk
-        FROM user_constraints c
-        JOIN user_cons_columns cc
-          ON cc.constraint_name = c.constraint_name
-        WHERE c.table_name = v_table
-          AND c.constraint_type = 'P'
-          AND cc.position = 1;
-
-        -- Existing lifecycle auditing
-        v_lifecycle := v_table IN (
-            'PURCHASES',
-            'SALES',
-            'RETURNS',
-            'STAFF_SALARIES'
-        );
-
-        -- Existing append-only tables
-        v_append_only := v_table IN (
-            'INVENTORY_MOVEMENTS',
-            'PAYMENTS',
-            'EXPENSES'
-        );
-
-        IF v_lifecycle THEN
-
-            -- Creation and status changes are already audited
-            v_events := 'UPDATE';
-
-        ELSIF v_append_only THEN
-
-            v_events := 'INSERT';
-
-        ELSE
-
-            v_events := 'INSERT OR UPDATE OR DELETE';
-
-        END IF;
-
-        -- Construct JSON field definitions
-        FOR c IN (
-            SELECT column_name, data_type
-            FROM user_tab_columns
-            WHERE table_name = v_table
-            ORDER BY column_id
-        ) LOOP
-
-            -- Never expose passwords
-            IF c.column_name = 'PASSWORD_HASH' THEN
-
-                CONTINUE;
-
-            END IF;
-
-            -- Avoid duplicating lifecycle status audit
-            IF v_lifecycle
-               AND c.column_name = 'DOCUMENT_STATUS'
-            THEN
-
-                CONTINUE;
-
-            END IF;
-
-            IF v_old_fields IS NOT NULL THEN
-
-                v_old_fields := v_old_fields || ',';
-                v_new_fields := v_new_fields || ',';
-
-            END IF;
-
-            v_old_fields :=
-                v_old_fields ||
-                '''' || LOWER(c.column_name) ||
-                ''' VALUE :OLD.' || c.column_name;
-
-            v_new_fields :=
-                v_new_fields ||
-                '''' || LOWER(c.column_name) ||
-                ''' VALUE :NEW.' || c.column_name;
-
-            -- Capture master-table activation status
-            IF c.column_name IN ('IS_ACTIVE', 'STATUS') THEN
-
-                v_old_status :=
-                    'TO_CHAR(:OLD.' || c.column_name || ')';
-
-                v_new_status :=
-                    'TO_CHAR(:NEW.' || c.column_name || ')';
-
-            END IF;
-
-        END LOOP;
-
-        -- Build trigger
-        v_sql :=
-            'CREATE OR REPLACE TRIGGER ' || v_trigger ||
-            ' AFTER ' || v_events ||
-            ' ON ' || v_table ||
-            ' FOR EACH ROW
-            DECLARE
-                v_action VARCHAR2(80);
-                v_id NUMBER;
-                v_old CLOB;
-                v_new CLOB;
-            BEGIN
-
-                IF INSERTING THEN
-                    v_action := ''INSERT'';
-                    v_id := :NEW.' || v_pk || ';
-
-                ELSIF UPDATING THEN
-                    v_action := ''UPDATE'';
-                    v_id := :NEW.' || v_pk || ';
-
-                ELSE
-                    v_action := ''DELETE'';
-                    v_id := :OLD.' || v_pk || ';
-                END IF;
-
-                IF UPDATING OR DELETING THEN
-
-                    SELECT JSON_OBJECT(
-                        ' || v_old_fields || '
-                        NULL ON NULL RETURNING CLOB
-                    )
-                    INTO v_old
-                    FROM dual;
-
-                END IF;
-
-                IF INSERTING OR UPDATING THEN
-
-                    SELECT JSON_OBJECT(
-                        ' || v_new_fields || '
-                        NULL ON NULL RETURNING CLOB
-                    )
-                    INTO v_new
-                    FROM dual;
-
-                END IF;
-
-                -- Ignore updates that change no tracked values
-                IF UPDATING THEN
-
-                    IF DBMS_LOB.COMPARE(v_old, v_new) = 0 THEN
-                        RETURN;
-                    END IF;
-
-                END IF;
-
-                FCSMS_AUDIT.log_change(
-                    p_table      => ''' || v_table || ''',
-                    p_record_id  => v_id,
-                    p_action     => v_action,
-                    p_old_data   => v_old,
-                    p_new_data   => v_new,
-                    p_old_status => ' || v_old_status || ',
-                    p_new_status => ' || v_new_status || '
-                );
-
-            END;';
-
-        EXECUTE IMMEDIATE v_sql;
-
-        -- Verify compilation
-        SELECT COUNT(*)
-        INTO v_errors
-        FROM user_errors
-        WHERE name = v_trigger
-          AND type = 'TRIGGER'
-          AND attribute = 'ERROR';
-
-        IF v_errors > 0 THEN
-
-            RAISE_APPLICATION_ERROR(
-                -20901,
-                'Compilation failed: ' || v_trigger
-            );
-
-        END IF;
-
-        DBMS_OUTPUT.PUT_LINE(
-            'Created successfully: ' || v_trigger
-        );
-
-    END LOOP;
-
-END;
+-- V1.0 scope guards; existing immutable-event triggers remain in place.
+create or replace trigger trg_fc_v1_category_depth
+after insert or update of parent_category_id on categories
+declare n number;
+begin
+ select count(*) into n from categories c join categories p on p.category_id=c.parent_category_id where p.parent_category_id is not null;
+ if n>0 then raise_application_error(-20230,'Only category and subcategory levels are allowed'); end if;
+end;
 /
-
--- trigger for password hashing
-CREATE OR REPLACE TRIGGER TRG_FC_STAFF_PASSWORD_AUDIT
-
-AFTER UPDATE OF password_hash ON STAFF
-
-FOR EACH ROW
-
-BEGIN
-
-    IF (:OLD.password_hash IS NULL
-        AND :NEW.password_hash IS NOT NULL)
-
-       OR (:OLD.password_hash IS NOT NULL
-           AND :NEW.password_hash IS NULL)
-
-       OR (:OLD.password_hash <> :NEW.password_hash)
-
-    THEN
-
-        FCSMS_AUDIT.log_change(
-            p_table     => 'STAFF',
-            p_record_id => :NEW.staff_id,
-            p_action    => 'PASSWORD_CHANGED',
-            p_old_data  => NULL,
-            p_new_data  => '{"password_changed":true}'
-        );
-
-    END IF;
-
-END;
+create or replace trigger trg_fc_v1_payment_scope
+before insert on payments for each row
+declare a char(3); b char(3);
+begin
+ if :new.event_kind='SALARY_OFFSET' or :new.salary_id is not null then
+  raise_application_error(-20231,'Salary offset is outside V1.0');
+ end if;
+ if :new.counterparty_account_id is not null then
+  select cur_code into a from financial_account where account_id=:new.account_id;
+  select cur_code into b from financial_account where account_id=:new.counterparty_account_id;
+  if a<>b or nvl(:new.counterparty_amount,-1)<>:new.amount or nvl(:new.counterparty_exchange_rate,-1)<>:new.exchange_rate then
+   raise_application_error(-20232,'Counterparty currency or snapshot mismatch');
+  end if;
+ end if;
+end;
+/
+create or replace trigger trg_fc_v1_no_delete_staff
+before delete on STAFF
+begin
+ raise_application_error(-20234,'Hard deletion is disabled in V1.0');
+end;
+/
+create or replace trigger trg_fc_v1_no_delete_parties
+before delete on PARTIES
+begin
+ raise_application_error(-20234,'Hard deletion is disabled in V1.0');
+end;
+/
+create or replace trigger trg_fc_v1_no_delete_brands
+before delete on BRANDS
+begin
+ raise_application_error(-20234,'Hard deletion is disabled in V1.0');
+end;
+/
+create or replace trigger trg_fc_v1_no_delete_categories
+before delete on CATEGORIES
+begin
+ raise_application_error(-20234,'Hard deletion is disabled in V1.0');
+end;
+/
+create or replace trigger trg_fc_v1_no_delete_products
+before delete on PRODUCTS
+begin
+ raise_application_error(-20234,'Hard deletion is disabled in V1.0');
+end;
+/
+create or replace trigger trg_fc_v1_no_delete_financial_account
+before delete on FINANCIAL_ACCOUNT
+begin
+ raise_application_error(-20234,'Hard deletion is disabled in V1.0');
+end;
+/
+create or replace trigger trg_fc_v1_no_delete_product_batch
+before delete on PRODUCT_BATCH
+begin
+ raise_application_error(-20234,'Hard deletion is disabled in V1.0');
+end;
+/
+create or replace trigger trg_fc_v1_no_delete_defective_stock
+before delete on DEFECTIVE_STOCK
+begin
+ raise_application_error(-20234,'Hard deletion is disabled in V1.0');
+end;
 /
