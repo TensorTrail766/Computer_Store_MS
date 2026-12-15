@@ -1,3 +1,4 @@
+-- FCSMS V1.0 candidate | Oracle 19c | clean development schema only
 whenever sqlerror exit failure rollback
 set define off
 set serveroutput on

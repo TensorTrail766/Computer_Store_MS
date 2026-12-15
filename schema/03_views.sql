@@ -1,3 +1,4 @@
+-- FCSMS V1.0 candidate | Oracle 19c | clean development schema only
 whenever sqlerror exit failure rollback
 set define off
 set serveroutput on
@@ -95,11 +96,10 @@ with read only;
 
 create or replace view v_staff_salary_summary as
 with e as (select salary_id,sum(case when reversal_of_expense_id is null then amount else -amount end) cash_amt from expenses group by salary_id),
-p as (select salary_id,sum(case when event_kind='SALARY_OFFSET' then amount else -amount end) offset_amt from payments where salary_id is not null group by salary_id),
 a as (select record_id,max(case when new_status='DRAFT' then action_date end) created_at,max(case when new_status='POSTED' then action_date end) posted_at,max(case when new_status='POSTED' then staff_id end) approved_by,
 max(case when new_status='REVERSED' then action_date end) reversed_at,max(case when new_status='CANCELED' then action_date end) canceled_at from audit_log where table_name='STAFF_SALARIES' group by record_id),
-x as (select s.*,f.full_name,a.created_at,a.posted_at,a.approved_by,a.reversed_at,a.canceled_at,s.base_salary+s.bonus-s.deduction net_salary,nvl(e.cash_amt,0) cash_paid_amount,nvl(p.offset_amt,0) offset_amount
-from staff_salaries s join staff f on f.staff_id=s.staff_id left join e on e.salary_id=s.salary_id left join p on p.salary_id=s.salary_id left join a on a.record_id=s.salary_id),
+x as (select s.*,f.full_name,a.created_at,a.posted_at,a.approved_by,a.reversed_at,a.canceled_at,s.base_salary+s.bonus-s.deduction net_salary,nvl(e.cash_amt,0) cash_paid_amount,cast(0 as number) offset_amount
+from staff_salaries s join staff f on f.staff_id=s.staff_id left join e on e.salary_id=s.salary_id left join a on a.record_id=s.salary_id),
 y as (select x.*,cash_paid_amount+offset_amount paid_amount,case when document_status='POSTED' then net_salary-cash_paid_amount-offset_amount else 0 end remaining_amount from x)
 select y.*,case when document_status<>'POSTED' then 'NOT_APPLICABLE' when remaining_amount=0 then 'PAID' when paid_amount=0 then 'UNPAID' else 'PARTIAL' end payment_status,
 case when remaining_amount>0 and due_date<trunc(cast(systimestamp at time zone 'Asia/Kabul' as date)) then 1 else 0 end overdue from y

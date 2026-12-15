@@ -6,7 +6,7 @@ set sqlblanklines on
 declare
  tag varchar2(32):=rawtohex(sys_guid());
  emp number;supplier number;cat number;prod number;cash_id number;buy_id number;sell_id number;sal number;ex number;
- q number;b number; usd_cash number; transfer_id number; root_id number; lot_id number;
+ q number;b number; usd_cash number; afn_cash number; transfer_id number; rejected boolean; root_id number; lot_id number;
  procedure expect_state(expected_q number,expected_cash number) is
  begin
  select qty_in_stock into q from v_product_inventory where product_id=prod;
@@ -24,15 +24,21 @@ begin
  values(tag,tag,'CASH','AFN',1000,timestamp '2020-01-01 00:00:00','CASH_DRAWER',1,sys_extract_utc(systimestamp)) returning account_id into cash_id;
  insert into financial_account(account_code,account_name,account_type,cur_code,opening_balance,opening_at,account_purpose,status,created_at)
  values(tag||'USD',tag,'CASH','USD',0,timestamp '2020-01-01 00:00:00','CASH_DRAWER',1,sys_extract_utc(systimestamp)) returning account_id into usd_cash;
- fcsms_posting.post_payment(emp,cash_id,usd_cash,'TRANSFER',700,1,tag||'FX','Test transfer',null,10,70);
- expect_state(0,300);
- select balance into b from v_account_balances where account_id=usd_cash;
- if b<>10 then raise_application_error(-20401,'Expected 10 USD');end if;
- select payment_id into transfer_id from payments where event_group=tag||'FX' and direction='OUT';
- fcsms_posting.reverse_event(emp,transfer_id,tag||'FXR','Test reversal');
+ rejected:=false;
+ begin
+  fcsms_posting.post_payment(emp,cash_id,usd_cash,'TRANSFER',700,1,tag||'FX','Disallowed cross currency',null,10,70);
+ exception when others then if sqlcode=-20100 then rejected:=true; else raise; end if; end;
+ if not rejected then raise_application_error(-20401,'Cross-currency transfer accepted');end if;
  expect_state(0,1000);
- select balance into b from v_account_balances where account_id=usd_cash;
- if b<>0 then raise_application_error(-20402,'Expected USD reversal');end if;
+ insert into financial_account(account_code,account_name,account_type,cur_code,opening_balance,opening_at,account_purpose,status,created_at)
+ values(tag||'AFN',tag,'CASH','AFN',0,timestamp '2020-01-01 00:00:00','BANK',1,sys_extract_utc(systimestamp)) returning account_id into afn_cash;
+ fcsms_posting.post_payment(emp,cash_id,afn_cash,'TRANSFER',100,1,tag||'TR','Same currency transfer');
+ expect_state(0,900);
+ select balance into b from v_account_balances where account_id=afn_cash;
+ if b<>100 then raise_application_error(-20402,'Expected AFN transfer');end if;
+ select payment_id into transfer_id from payments where event_group=tag||'TR' and direction='OUT';
+ fcsms_posting.reverse_event(emp,transfer_id,tag||'TRR','Test reversal');
+ expect_state(0,1000);
  insert into purchases(party_id,created_by_staff_id,purchase_date,cur_code,exchange_rate,document_status,idempotency_key)
  values(supplier,emp,date '2025-01-01','AFN',1,'DRAFT',tag) returning purchase_id into buy_id;
  insert into purchase_items(purchase_id,product_id,qty,unit_cost,unit_of_measure) values(buy_id,prod,5,10,'PCS');
@@ -45,7 +51,7 @@ begin
  expect_state(3,990);
  fcsms_posting.reverse_document(emp,'SALES',sell_id,'Test reversal');
  expect_state(5,950);
-fcsms_posting.generate_salary(emp,emp,date '2025-01-01',date '2025-01-31',tag);
+ fcsms_posting.create_salary(p_actor=>emp, p_staff=>emp, p_month=>date '2025-01-01', p_due=>date '2025-01-31', p_key=>tag);
  select salary_id into sal from staff_salaries where idempotency_key=tag;
  fcsms_posting.post_salary(emp,sal);
  fcsms_posting.pay_salary(emp,sal,cash_id,60,tag);
