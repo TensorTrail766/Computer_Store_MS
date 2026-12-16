@@ -11,4 +11,3 @@ prompt init
 @@05_procedures.sql
 @@06_triggers.sql
 @@verify.sql
-@@07_jobs.sql
